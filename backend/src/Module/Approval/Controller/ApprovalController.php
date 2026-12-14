@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Module\Approval\Controller;
 
+use App\Core\Storage\StorageService;
 use App\Module\Approval\DTO\CreateApprovalRequest;
 use App\Module\Approval\DTO\TransitionApprovalRequest;
+use App\Module\Approval\Entity\ApprovalAttachment;
 use App\Module\Approval\Entity\ApprovalHistory;
 use App\Module\Approval\Entity\ApprovalRequest;
 use App\Module\Approval\Security\ApprovalVoter;
@@ -13,22 +15,40 @@ use App\Module\AuditLog\Service\AuditLogger;
 use App\Module\Auth\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[Route('/api/v1/approvals')]
 final class ApprovalController extends AbstractController
 {
+    private const array ALLOWED_MIME_EXTENSIONS = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        'image/gif' => 'gif',
+        'application/pdf' => 'pdf',
+        'text/plain' => 'txt',
+        'text/csv' => 'csv',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+    ];
+
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly AuditLogger $auditLogger,
+        private readonly StorageService $storage,
+        private readonly ValidatorInterface $validator,
     ) {
     }
 
@@ -151,6 +171,120 @@ final class ApprovalController extends AbstractController
         return $this->json($this->serializeDetail($approval));
     }
 
+    #[Route('/{id}/attachments', name: 'api_v1_approvals_attachment_upload', methods: ['POST'])]
+    public function uploadAttachment(
+        string $id,
+        #[CurrentUser] User $user,
+        Request $request,
+    ): JsonResponse {
+        $approval = $this->findOrFail($id);
+        $this->denyAccessUnlessGranted(ApprovalVoter::EDIT_SUBMIT, $approval);
+
+        $file = $request->files->get('file');
+        if (!$file instanceof UploadedFile || !$file->isValid()) {
+            throw new BadRequestHttpException('Invalid or missing file upload.');
+        }
+
+        $violations = $this->validator->validate($file, [
+            new Assert\File(
+                maxSize: '10M',
+                mimeTypes: array_keys(self::ALLOWED_MIME_EXTENSIONS),
+                mimeTypesMessage: 'Unsupported file type. Allowed: JPG, PNG, WEBP, GIF, PDF, TXT, CSV, DOCX, XLSX.',
+            ),
+        ]);
+        if ($violations->count() > 0) {
+            throw new BadRequestHttpException((string) $violations->get(0)->getMessage());
+        }
+
+        $mime = $file->getMimeType() ?? 'application/octet-stream';
+        $ext = self::ALLOWED_MIME_EXTENSIONS[$mime] ?? throw new BadRequestHttpException('Unsupported file type.');
+        $size = (int) ($file->getSize() ?: 0);
+        $originalName = mb_substr(preg_replace('/[^\w.\- ]+/u', '_', $file->getClientOriginalName()) ?: 'document.'.$ext, 0, 200);
+        $key = sprintf('approvals/%s/%s.%s', $approval->getId()->toRfc4122(), Uuid::v7()->toRfc4122(), $ext);
+
+        $stream = fopen($file->getPathname(), 'rb');
+        if (false === $stream) {
+            throw new BadRequestHttpException('Unable to read uploaded file.');
+        }
+
+        try {
+            $this->storage->writeStream($key, $stream);
+        } finally {
+            fclose($stream);
+        }
+
+        $attachment = new ApprovalAttachment(
+            $approval,
+            $user,
+            $originalName,
+            $mime,
+            $size,
+            $key,
+        );
+        $this->entityManager->persist($attachment);
+        $this->entityManager->flush();
+
+        $this->auditLogger->logAudit('approval.attachment_uploaded', 'approval_request', $approval->getId()->toRfc4122(), 'success', [
+            'attachment_id' => $attachment->getId()->toRfc4122(),
+            'mime_type' => $mime,
+            'size_bytes' => $size,
+            'driver' => $this->storage->getDriver(),
+        ]);
+
+        return $this->json($this->serializeAttachment($attachment), Response::HTTP_CREATED);
+    }
+
+    #[Route('/{id}/attachments/{attachmentId}', name: 'api_v1_approvals_attachment_download', methods: ['GET'])]
+    public function downloadAttachment(string $id, string $attachmentId): Response
+    {
+        $approval = $this->findOrFail($id);
+        $this->denyAccessUnlessGranted(ApprovalVoter::VIEW, $approval);
+
+        $attachment = $this->findAttachmentOrFail($approval, $attachmentId);
+        if (!$this->storage->fileExists($attachment->getStorageKey())) {
+            throw new NotFoundHttpException('Attachment file not found.');
+        }
+
+        $stream = $this->storage->readStream($attachment->getStorageKey());
+        $isInlinePreviewable = str_starts_with($attachment->getMimeType(), 'image/')
+            || 'application/pdf' === $attachment->getMimeType()
+            || 'text/plain' === $attachment->getMimeType();
+        $disposition = $isInlinePreviewable ? 'inline' : 'attachment';
+        $safeFilename = str_replace(['"', '\\', "\r", "\n"], '_', $attachment->getOriginalName());
+
+        return new StreamedResponse(function () use ($stream): void {
+            fpassthru($stream);
+            if (\is_resource($stream)) {
+                fclose($stream);
+            }
+        }, Response::HTTP_OK, [
+            'Content-Type' => $attachment->getMimeType(),
+            'Content-Disposition' => sprintf('%s; filename="%s"', $disposition, $safeFilename),
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=300',
+        ]);
+    }
+
+    #[Route('/{id}/attachments/{attachmentId}', name: 'api_v1_approvals_attachment_delete', methods: ['DELETE'])]
+    public function deleteAttachment(string $id, string $attachmentId): JsonResponse
+    {
+        $approval = $this->findOrFail($id);
+        $this->denyAccessUnlessGranted(ApprovalVoter::EDIT_SUBMIT, $approval);
+
+        $attachment = $this->findAttachmentOrFail($approval, $attachmentId);
+        $storageKey = $attachment->getStorageKey();
+
+        $this->entityManager->remove($attachment);
+        $this->entityManager->flush();
+        $this->storage->delete($storageKey);
+
+        $this->auditLogger->logAudit('approval.attachment_deleted', 'approval_request', $approval->getId()->toRfc4122(), 'success', [
+            'attachment_id' => $attachmentId,
+        ]);
+
+        return $this->json(['deleted' => true]);
+    }
+
     #[Route('/{id}/transition', name: 'api_v1_approvals_transition', methods: ['POST'])]
     public function transition(
         string $id,
@@ -260,6 +394,40 @@ final class ApprovalController extends AbstractController
         return $approval;
     }
 
+    private function findAttachmentOrFail(ApprovalRequest $approval, string $attachmentId): ApprovalAttachment
+    {
+        try {
+            $uuid = Uuid::fromString($attachmentId);
+        } catch (\InvalidArgumentException) {
+            throw new NotFoundHttpException('Attachment not found.');
+        }
+
+        /** @var ApprovalAttachment|null $attachment */
+        $attachment = $this->entityManager->getRepository(ApprovalAttachment::class)->findOneBy([
+            'id' => $uuid,
+            'request' => $approval,
+        ]);
+        if (!$attachment instanceof ApprovalAttachment) {
+            throw new NotFoundHttpException('Attachment not found.');
+        }
+
+        return $attachment;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeAttachment(ApprovalAttachment $att): array
+    {
+        return [
+            'id' => $att->getId()->toRfc4122(),
+            'original_name' => $att->getOriginalName(),
+            'mime_type' => $att->getMimeType(),
+            'size_bytes' => $att->getSizeBytes(),
+            'created_at' => $att->getCreatedAt()->format(\DateTimeInterface::ATOM),
+        ];
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -310,6 +478,11 @@ final class ApprovalController extends AbstractController
             ];
         }
 
+        $attachments = [];
+        foreach ($a->getAttachments() as $att) {
+            $attachments[] = $this->serializeAttachment($att);
+        }
+
         return [
             ...$this->serializeSummary($a),
             'payload_summary' => $a->getPayloadSummary(),
@@ -317,6 +490,7 @@ final class ApprovalController extends AbstractController
             'reviewed_at' => $a->getReviewedAt()?->format(\DateTimeInterface::ATOM),
             'decided_at' => $a->getDecidedAt()?->format(\DateTimeInterface::ATOM),
             'history' => $history,
+            'attachments' => $attachments,
         ];
     }
 }

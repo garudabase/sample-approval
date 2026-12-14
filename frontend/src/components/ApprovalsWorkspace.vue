@@ -5,10 +5,8 @@ import Card from '@/components/ui/Card.vue';
 import Input from '@/components/ui/Input.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Alert from '@/components/ui/Alert.vue';
-import Dialog from '@/components/ui/Dialog.vue';
 import Fab from '@/components/ui/Fab.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
-import { parseProblemDetails } from '@/lib/errors';
 
 interface ApprovalItem {
   id: string;
@@ -31,13 +29,9 @@ const filterQ = ref('');
 const filterStatus = ref('');
 const filterCategory = ref('');
 
-const showCreate = ref(false);
-const creating = ref(false);
-const createError = ref('');
-const fieldErrors = ref<Record<string, string>>({});
-const newTitle = ref('');
-const newSummary = ref('');
-const newCategory = ref<'procurement' | 'expense' | 'access' | 'change' | 'general'>('procurement');
+function goToNewRequest() {
+  window.location.href = '/app/approvals/new';
+}
 
 async function loadItems(targetPage = 1) {
   loading.value = true;
@@ -65,44 +59,6 @@ async function loadItems(targetPage = 1) {
   }
 }
 
-async function submitRequest(submitNow: boolean) {
-  creating.value = true;
-  createError.value = '';
-  fieldErrors.value = {};
-  try {
-    const res = await fetch('/api/approvals', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': typeof crypto !== 'undefined' && 'randomUUID' in crypto
-          ? crypto.randomUUID()
-          : `apr_${Date.now()}`,
-      },
-      body: JSON.stringify({
-        title: newTitle.value,
-        payload_summary: newSummary.value,
-        category: newCategory.value,
-        submit: submitNow,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      const parsed = parseProblemDetails(data);
-      fieldErrors.value = parsed.fieldErrors;
-      createError.value = Object.keys(parsed.fieldErrors).length === 0 ? parsed.message : '';
-      return;
-    }
-    showCreate.value = false;
-    newTitle.value = '';
-    newSummary.value = '';
-    await loadItems(1);
-  } catch {
-    createError.value = 'Network error while creating request.';
-  } finally {
-    creating.value = false;
-  }
-}
-
 function statusVariant(status: string): 'success' | 'warning' | 'destructive' | 'default' | 'secondary' {
   if (status === 'approved') return 'success';
   if (status === 'rejected') return 'destructive';
@@ -123,7 +79,7 @@ onMounted(() => loadItems(1));
           {{ total }} request(s) &bull; Maker &rarr; Reviewer &rarr; Approver
         </p>
       </div>
-      <Button @click="showCreate = true">+ New Request</Button>
+      <Button @click="goToNewRequest">+ New Request</Button>
     </div>
 
     <Card class="p-4">
@@ -227,54 +183,6 @@ onMounted(() => loadItems(1));
       </div>
     </Card>
 
-    <Fab class="md:hidden" aria-label="Create approval request" label="New Request" @click="showCreate = true" />
-
-    <Dialog :open="showCreate" title="New Approval Request" @close="showCreate = false">
-      <form class="space-y-4" @submit.prevent="submitRequest(true)">
-        <Alert v-if="createError" variant="destructive">{{ createError }}</Alert>
-        <div class="space-y-1.5">
-          <label class="text-xs font-medium text-muted-foreground">Title</label>
-          <Input
-            v-model="newTitle"
-            placeholder="Brief title of the request"
-            :class="fieldErrors.title ? 'border-destructive focus-visible:ring-destructive' : ''"
-          />
-          <p v-if="fieldErrors.title" class="text-xs text-red-400">{{ fieldErrors.title }}</p>
-        </div>
-        <div class="space-y-1.5">
-          <label class="text-xs font-medium text-muted-foreground">Category</label>
-          <select
-            v-model="newCategory"
-            class="h-10 w-full rounded-lg border border-border bg-background px-3 text-base md:text-sm"
-          >
-            <option value="procurement">Procurement</option>
-            <option value="expense">Expense</option>
-            <option value="access">Access</option>
-            <option value="change">Change</option>
-            <option value="general">General</option>
-          </select>
-          <p v-if="fieldErrors.category" class="text-xs text-red-400">{{ fieldErrors.category }}</p>
-        </div>
-        <div class="space-y-1.5">
-          <label class="text-xs font-medium text-muted-foreground">Business Justification</label>
-          <textarea
-            v-model="newSummary"
-            rows="4"
-            placeholder="Scope, budget code, business impact..."
-            :class="[
-              'w-full rounded-lg border bg-background px-3 py-2 text-base md:text-sm text-foreground focus:outline-none focus:ring-2',
-              fieldErrors.payload_summary
-                ? 'border-destructive focus:ring-destructive/40'
-                : 'border-border focus:ring-primary/40',
-            ]"
-          />
-          <p v-if="fieldErrors.payload_summary" class="text-xs text-red-400">{{ fieldErrors.payload_summary }}</p>
-        </div>
-        <div class="flex flex-wrap justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" @click="submitRequest(false)" :disabled="creating">Save Draft</Button>
-          <Button type="submit" :disabled="creating">{{ creating ? 'Submitting...' : 'Submit for Review' }}</Button>
-        </div>
-      </form>
-    </Dialog>
+    <Fab class="md:hidden" aria-label="Create approval request" label="New Request" @click="goToNewRequest" />
   </div>
 </template>
