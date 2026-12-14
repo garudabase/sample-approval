@@ -82,6 +82,11 @@ class ApprovalRequest
     #[ORM\OrderBy(['createdAt' => 'ASC'])]
     private Collection $history;
 
+    /** @var Collection<int, ApprovalAttachment> */
+    #[ORM\OneToMany(targetEntity: ApprovalAttachment::class, mappedBy: 'request', cascade: ['remove'])]
+    #[ORM\OrderBy(['createdAt' => 'ASC'])]
+    private Collection $attachments;
+
     public function __construct(
         User $requester,
         string $title,
@@ -102,6 +107,7 @@ class ApprovalRequest
         $this->createdAt = $now;
         $this->updatedAt = $now;
         $this->history = new ArrayCollection();
+        $this->attachments = new ArrayCollection();
     }
 
     public function getId(): Uuid
@@ -247,5 +253,13 @@ class ApprovalRequest
     public function getHistory(): Collection
     {
         return $this->history;
+    }
+
+    /**
+     * @return Collection<int, ApprovalAttachment>
+     */
+    public function getAttachments(): Collection
+    {
+        return $this->attachments;
     }
 }

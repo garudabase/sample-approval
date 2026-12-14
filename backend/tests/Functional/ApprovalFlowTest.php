@@ -7,6 +7,7 @@ namespace App\Tests\Functional;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 
 final class ApprovalFlowTest extends WebTestCase
@@ -88,7 +89,39 @@ final class ApprovalFlowTest extends WebTestCase
         ], json_encode(['action' => 'request_revision', 'comment' => 'Add cost breakdown'], \JSON_THROW_ON_ERROR));
         self::assertResponseIsSuccessful();
 
-        // 4. Maker edits and resubmits
+        // 4. Maker uploads supporting document, edits, and resubmits
+        $tmpPng = tempnam(sys_get_temp_dir(), 'apr_att_');
+        self::assertNotFalse($tmpPng);
+        file_put_contents($tmpPng, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', true));
+        $uploadedFile = new UploadedFile($tmpPng, 'evidence.png', 'image/png', null, true);
+        $client->request('POST', '/api/v1/approvals/'.$created['id'].'/attachments', [], ['file' => $uploadedFile], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$makerToken,
+            'REMOTE_ADDR' => '10.2.0.11',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        /** @var array{id: string, original_name: string, mime_type: string} $attachment */
+        $attachment = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame('image/png', $attachment['mime_type']);
+
+        // Reviewer cannot upload to Maker's request -> 403
+        $tmpPng2 = tempnam(sys_get_temp_dir(), 'apr_att2_');
+        self::assertNotFalse($tmpPng2);
+        file_put_contents($tmpPng2, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', true));
+        $client->request('POST', '/api/v1/approvals/'.$created['id'].'/attachments', [], ['file' => new UploadedFile($tmpPng2, 'other.png', 'image/png', null, true)], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$reviewerToken,
+            'REMOTE_ADDR' => '10.2.0.12',
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        @unlink($tmpPng2);
+
+        // Reviewer can preview/download the attachment
+        $client->request('GET', '/api/v1/approvals/'.$created['id'].'/attachments/'.$attachment['id'], [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$reviewerToken,
+            'REMOTE_ADDR' => '10.2.0.12',
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('image/png', $client->getResponse()->headers->get('Content-Type'));
+
         $client->request('PATCH', '/api/v1/approvals/'.$created['id'], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$makerToken,
