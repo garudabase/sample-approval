@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import mammoth from 'mammoth';
-import { CheckCircle2, ChevronLeft, ChevronRight, Download, MessageSquarePlus, MousePointerSquareDashed, RotateCcw, Trash2, X } from '@lucide/vue';
+import { CheckCircle2, ChevronLeft, ChevronRight, Download, Eye, EyeOff, MessageSquarePlus, MousePointerSquareDashed, RotateCcw, Trash2, X } from '@lucide/vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 
@@ -59,6 +59,7 @@ const streamUrl = computed(
 
 // Selection & drawing state
 const drawMode = ref(true);
+const hideSolved = ref(false);
 const overlayRef = ref<HTMLElement | null>(null);
 const dragStart = ref<{ x: number; y: number } | null>(null);
 const draftBox = ref<{ x: number; y: number; width: number; height: number } | null>(null);
@@ -84,9 +85,21 @@ const docText = ref('');
 const textViewerRef = ref<HTMLElement | null>(null);
 
 const visibleComments = computed(() => props.attachment.comments ?? []);
+const solvedCount = computed(() => visibleComments.value.filter((c) => c.resolved).length);
+const annotatedComments = computed(() => {
+  let regionIndex = 0;
+  return visibleComments.value.map((c) => {
+    const hasRegion = c.anchor_type === 'region' && c.x !== null && c.y !== null && c.width !== null && c.height !== null;
+    const pinNumber = hasRegion ? ++regionIndex : null;
+    return { ...c, pinNumber };
+  });
+});
 const visibleOverlayComments = computed(() =>
-  visibleComments.value.filter((c) => {
-    if (c.anchor_type !== 'region' || c.x === null || c.y === null || c.width === null || c.height === null) {
+  annotatedComments.value.filter((c) => {
+    if (c.pinNumber === null) {
+      return false;
+    }
+    if (hideSolved.value && c.resolved) {
       return false;
     }
     if (isPdf.value) {
@@ -351,6 +364,17 @@ onMounted(() => {
           {{ drawMode ? 'Select Area: ON' : 'Select Area' }}
         </Button>
 
+        <Button
+          v-if="(isImage || isPdf) && solvedCount > 0"
+          size="sm"
+          :variant="hideSolved ? 'secondary' : 'outline'"
+          @click="hideSolved = !hideSolved"
+        >
+          <EyeOff v-if="!hideSolved" class="h-3.5 w-3.5 mr-1" />
+          <Eye v-else class="h-3.5 w-3.5 mr-1" />
+          {{ hideSolved ? `Show Solved (${solvedCount})` : `Hide Solved (${solvedCount})` }}
+        </Button>
+
         <a
           :href="streamUrl"
           target="_blank"
@@ -401,7 +425,7 @@ onMounted(() => {
 
             <!-- Existing Region Boxes -->
             <button
-              v-for="(c, idx) in visibleOverlayComments"
+              v-for="c in visibleOverlayComments"
               :key="c.id"
               type="button"
               class="absolute border-2 rounded transition-all"
@@ -425,7 +449,7 @@ onMounted(() => {
                 class="absolute -top-2.5 -left-2.5 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white shadow"
                 :class="c.resolved ? 'bg-emerald-600' : 'bg-primary'"
               >
-                {{ idx + 1 }}
+                {{ c.pinNumber }}
               </span>
             </button>
 
@@ -523,7 +547,7 @@ onMounted(() => {
             No annotations on this document yet.
           </p>
           <div
-            v-for="(c, idx) in visibleComments"
+            v-for="c in annotatedComments"
             :key="c.id"
             class="rounded-lg border p-3 text-xs space-y-1.5 transition-colors cursor-pointer"
             :class="[
@@ -534,10 +558,11 @@ onMounted(() => {
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 min-w-0">
                 <span
+                  v-if="c.pinNumber !== null"
                   class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
                   :class="c.resolved ? 'bg-emerald-600' : 'bg-primary'"
                 >
-                  {{ idx + 1 }}
+                  {{ c.pinNumber }}
                 </span>
                 <span class="truncate font-semibold">{{ c.author?.full_name || c.author?.email || 'User' }}</span>
                 <Badge v-if="c.page_number" variant="secondary">P{{ c.page_number }}</Badge>
