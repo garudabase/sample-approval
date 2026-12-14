@@ -42,13 +42,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const response = await next();
 
+  const isAttachmentStream = pathname.startsWith('/api/approvals/') && pathname.includes('/attachments/');
+
   response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('X-Frame-Options', 'DENY');
+  response.headers.set('X-Frame-Options', isAttachmentStream ? 'SAMEORIGIN' : 'DENY');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
   response.headers.set(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+    `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'self' blob:; frame-ancestors ${isAttachmentStream ? "'self'" : "'none'"}`,
   );
 
   return response;
