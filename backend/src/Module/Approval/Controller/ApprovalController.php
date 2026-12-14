@@ -6,8 +6,10 @@ namespace App\Module\Approval\Controller;
 
 use App\Core\Storage\StorageService;
 use App\Module\Approval\DTO\CreateApprovalRequest;
+use App\Module\Approval\DTO\CreateAttachmentCommentRequest;
 use App\Module\Approval\DTO\TransitionApprovalRequest;
 use App\Module\Approval\Entity\ApprovalAttachment;
+use App\Module\Approval\Entity\ApprovalAttachmentComment;
 use App\Module\Approval\Entity\ApprovalHistory;
 use App\Module\Approval\Entity\ApprovalRequest;
 use App\Module\Approval\Security\ApprovalVoter;
@@ -285,6 +287,84 @@ final class ApprovalController extends AbstractController
         return $this->json(['deleted' => true]);
     }
 
+    #[Route('/{id}/attachments/{attachmentId}/comments', name: 'api_v1_approvals_attachment_comment_create', methods: ['POST'])]
+    public function addAttachmentComment(
+        string $id,
+        string $attachmentId,
+        #[CurrentUser] User $user,
+        #[MapRequestPayload] CreateAttachmentCommentRequest $dto,
+    ): JsonResponse {
+        $approval = $this->findOrFail($id);
+        $this->denyAccessUnlessGranted(ApprovalVoter::VIEW, $approval);
+
+        $attachment = $this->findAttachmentOrFail($approval, $attachmentId);
+        $comment = new ApprovalAttachmentComment(
+            $attachment,
+            $user,
+            trim($dto->comment),
+            $dto->anchor_type,
+            $dto->page_number,
+            $dto->x,
+            $dto->y,
+            $dto->width,
+            $dto->height,
+            null !== $dto->quoted_text && '' !== trim($dto->quoted_text) ? trim($dto->quoted_text) : null,
+        );
+
+        $this->entityManager->persist($comment);
+        $this->entityManager->flush();
+
+        $this->auditLogger->logAudit('approval.attachment_comment_added', 'approval_request', $approval->getId()->toRfc4122(), 'success', [
+            'attachment_id' => $attachmentId,
+            'comment_id' => $comment->getId()->toRfc4122(),
+            'anchor_type' => $dto->anchor_type,
+        ]);
+
+        return $this->json($this->serializeComment($comment), Response::HTTP_CREATED);
+    }
+
+    #[Route('/{id}/attachments/{attachmentId}/comments/{commentId}/resolve', name: 'api_v1_approvals_attachment_comment_resolve', methods: ['PATCH'])]
+    public function toggleResolveAttachmentComment(
+        string $id,
+        string $attachmentId,
+        string $commentId,
+    ): JsonResponse {
+        $approval = $this->findOrFail($id);
+        $this->denyAccessUnlessGranted(ApprovalVoter::VIEW, $approval);
+
+        $attachment = $this->findAttachmentOrFail($approval, $attachmentId);
+        $comment = $this->findCommentOrFail($attachment, $commentId);
+
+        $comment->setResolved(!$comment->isResolved());
+        $this->entityManager->flush();
+
+        return $this->json($this->serializeComment($comment));
+    }
+
+    #[Route('/{id}/attachments/{attachmentId}/comments/{commentId}', name: 'api_v1_approvals_attachment_comment_delete', methods: ['DELETE'])]
+    public function deleteAttachmentComment(
+        string $id,
+        string $attachmentId,
+        string $commentId,
+        #[CurrentUser] User $user,
+    ): JsonResponse {
+        $approval = $this->findOrFail($id);
+        $this->denyAccessUnlessGranted(ApprovalVoter::VIEW, $approval);
+
+        $attachment = $this->findAttachmentOrFail($approval, $attachmentId);
+        $comment = $this->findCommentOrFail($attachment, $commentId);
+
+        $isSuperAdmin = \in_array('ROLE_SUPER_ADMIN', $user->getRoles(), true);
+        if (!$isSuperAdmin && !$comment->getAuthor()->getId()->equals($user->getId())) {
+            throw $this->createAccessDeniedException('Only the comment author or Super Admin can delete this annotation.');
+        }
+
+        $this->entityManager->remove($comment);
+        $this->entityManager->flush();
+
+        return $this->json(['deleted' => true]);
+    }
+
     #[Route('/{id}/transition', name: 'api_v1_approvals_transition', methods: ['POST'])]
     public function transition(
         string $id,
@@ -414,17 +494,64 @@ final class ApprovalController extends AbstractController
         return $attachment;
     }
 
+    private function findCommentOrFail(ApprovalAttachment $attachment, string $commentId): ApprovalAttachmentComment
+    {
+        try {
+            $uuid = Uuid::fromString($commentId);
+        } catch (\InvalidArgumentException) {
+            throw new NotFoundHttpException('Comment not found.');
+        }
+
+        /** @var ApprovalAttachmentComment|null $comment */
+        $comment = $this->entityManager->getRepository(ApprovalAttachmentComment::class)->findOneBy([
+            'id' => $uuid,
+            'attachment' => $attachment,
+        ]);
+        if (!$comment instanceof ApprovalAttachmentComment) {
+            throw new NotFoundHttpException('Comment not found.');
+        }
+
+        return $comment;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeComment(ApprovalAttachmentComment $c): array
+    {
+        return [
+            'id' => $c->getId()->toRfc4122(),
+            'comment' => $c->getComment(),
+            'anchor_type' => $c->getAnchorType(),
+            'page_number' => $c->getPageNumber(),
+            'x' => $c->getX(),
+            'y' => $c->getY(),
+            'width' => $c->getWidth(),
+            'height' => $c->getHeight(),
+            'quoted_text' => $c->getQuotedText(),
+            'resolved' => $c->isResolved(),
+            'author' => $this->serializeUser($c->getAuthor()),
+            'created_at' => $c->getCreatedAt()->format(\DateTimeInterface::ATOM),
+        ];
+    }
+
     /**
      * @return array<string, mixed>
      */
     private function serializeAttachment(ApprovalAttachment $att): array
     {
+        $comments = [];
+        foreach ($att->getComments() as $c) {
+            $comments[] = $this->serializeComment($c);
+        }
+
         return [
             'id' => $att->getId()->toRfc4122(),
             'original_name' => $att->getOriginalName(),
             'mime_type' => $att->getMimeType(),
             'size_bytes' => $att->getSizeBytes(),
             'created_at' => $att->getCreatedAt()->format(\DateTimeInterface::ATOM),
+            'comments' => $comments,
         ];
     }
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Module\Approval\Entity;
 
 use App\Module\Auth\Entity\User;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
@@ -41,6 +43,11 @@ class ApprovalAttachment
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
+    /** @var Collection<int, ApprovalAttachmentComment> */
+    #[ORM\OneToMany(targetEntity: ApprovalAttachmentComment::class, mappedBy: 'attachment', cascade: ['remove'])]
+    #[ORM\OrderBy(['createdAt' => 'ASC'])]
+    private Collection $comments;
+
     public function __construct(
         ApprovalRequest $request,
         User $uploadedBy,
@@ -57,6 +64,7 @@ class ApprovalAttachment
         $this->sizeBytes = $sizeBytes;
         $this->storageKey = $storageKey;
         $this->createdAt = new \DateTimeImmutable();
+        $this->comments = new ArrayCollection();
     }
 
     public function getId(): Uuid
@@ -97,5 +105,13 @@ class ApprovalAttachment
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    /**
+     * @return Collection<int, ApprovalAttachmentComment>
+     */
+    public function getComments(): Collection
+    {
+        return $this->comments;
     }
 }

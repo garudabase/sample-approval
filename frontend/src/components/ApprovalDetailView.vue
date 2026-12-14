@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { Download, Eye, FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from '@lucide/vue';
+import { Download, FileText, Image as ImageIcon, Paperclip, Trash2, Upload } from '@lucide/vue';
+import DocumentAnnotator, { type AttachmentComment } from '@/components/DocumentAnnotator.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import Badge from '@/components/ui/Badge.vue';
@@ -35,6 +36,7 @@ interface AttachmentItem {
   mime_type: string;
   size_bytes: number;
   created_at: string;
+  comments: AttachmentComment[];
 }
 
 interface ApprovalDetail {
@@ -320,77 +322,48 @@ onMounted(loadDetail);
           No supporting documents attached to this request.
         </p>
 
-        <div v-else class="grid gap-4 lg:grid-cols-12">
-          <div class="space-y-2 lg:col-span-5">
+        <div v-else class="space-y-4">
+          <div class="flex flex-wrap gap-2">
             <div
               v-for="att in item.attachments"
               :key="att.id"
-              class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-xs transition-colors cursor-pointer"
+              class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors cursor-pointer"
               :class="activeAttachment?.id === att.id ? 'border-primary bg-primary/10' : 'border-border bg-secondary/20 hover:bg-secondary/40'"
               @click="activeAttachmentId = att.id"
             >
-              <div class="flex items-center gap-2 min-w-0">
-                <ImageIcon v-if="att.mime_type.startsWith('image/')" class="h-4 w-4 shrink-0 text-primary" />
-                <FileText v-else class="h-4 w-4 shrink-0 text-amber-400" />
-                <div class="min-w-0">
-                  <div class="truncate font-medium">{{ att.original_name }}</div>
-                  <div class="text-[11px] text-muted-foreground">{{ formatBytes(att.size_bytes) }}</div>
-                </div>
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
-                <a
-                  :href="attachmentUrl(att.id)"
-                  target="_blank"
-                  rel="noopener"
-                  class="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  aria-label="Open or download document"
-                  @click.stop
-                >
-                  <Download class="h-3.5 w-3.5" />
-                </a>
-                <button
-                  v-if="canEditAttachments"
-                  type="button"
-                  class="rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-red-400"
-                  aria-label="Delete document"
-                  @click.stop="deleteAttachment(att.id)"
-                >
-                  <Trash2 class="h-3.5 w-3.5" />
-                </button>
-              </div>
+              <ImageIcon v-if="att.mime_type.startsWith('image/')" class="h-4 w-4 shrink-0 text-primary" />
+              <FileText v-else class="h-4 w-4 shrink-0 text-amber-400" />
+              <span class="max-w-[200px] truncate font-medium">{{ att.original_name }}</span>
+              <Badge v-if="att.comments?.length" variant="secondary">{{ att.comments.length }}</Badge>
+              <a
+                :href="attachmentUrl(att.id)"
+                target="_blank"
+                rel="noopener"
+                class="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                aria-label="Open or download document"
+                @click.stop
+              >
+                <Download class="h-3.5 w-3.5" />
+              </a>
+              <button
+                v-if="canEditAttachments"
+                type="button"
+                class="rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-red-400"
+                aria-label="Delete document"
+                @click.stop="deleteAttachment(att.id)"
+              >
+                <Trash2 class="h-3.5 w-3.5" />
+              </button>
             </div>
           </div>
 
-          <div v-if="activeAttachment" class="lg:col-span-7">
-            <div v-if="activeAttachment.mime_type.startsWith('image/')" class="overflow-hidden rounded-xl border border-border bg-black/30 flex items-center justify-center min-h-[260px] max-h-[440px]">
-              <img
-                :src="attachmentUrl(activeAttachment.id)"
-                :alt="activeAttachment.original_name"
-                class="max-h-[420px] w-auto object-contain"
-              />
-            </div>
-            <div v-else-if="activeAttachment.mime_type === 'application/pdf'" class="overflow-hidden rounded-xl border border-border bg-background">
-              <iframe
-                :src="attachmentUrl(activeAttachment.id)"
-                :title="activeAttachment.original_name"
-                class="h-[420px] w-full"
-              />
-            </div>
-            <div v-else class="flex flex-col items-center justify-center rounded-xl border border-border bg-secondary/20 p-6 min-h-[220px] text-center">
-              <FileText class="h-10 w-10 text-primary" />
-              <p class="mt-2 text-sm font-medium">{{ activeAttachment.original_name }}</p>
-              <p class="mt-1 text-xs text-muted-foreground">{{ activeAttachment.mime_type }} &bull; {{ formatBytes(activeAttachment.size_bytes) }}</p>
-              <a
-                :href="attachmentUrl(activeAttachment.id)"
-                target="_blank"
-                rel="noopener"
-                class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90"
-              >
-                <Eye class="h-3.5 w-3.5" />
-                Open / Download
-              </a>
-            </div>
-          </div>
+          <DocumentAnnotator
+            v-if="activeAttachment"
+            :approval-id="approvalId"
+            :attachment="activeAttachment"
+            :current-user-id="currentUserId"
+            @updated="loadDetail"
+          />
         </div>
       </Card>
 
