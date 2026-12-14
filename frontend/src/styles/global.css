@@ -1,0 +1,78 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --gb-bg: #fafafa;
+  --gb-fg: #09090b;
+  --gb-card: #ffffff;
+  --gb-card-fg: #09090b;
+  --gb-primary: #dc2626;
+  --gb-primary-fg: #ffffff;
+  --gb-accent: #d97706;
+  --gb-accent-fg: #fffbeb;
+  --gb-secondary: #f4f4f5;
+  --gb-secondary-fg: #18181b;
+  --gb-muted: #f4f4f5;
+  --gb-muted-fg: #71717a;
+  --gb-destructive: #b91c1c;
+  --gb-destructive-fg: #fef2f2;
+  --gb-border: #e4e4e7;
+  --gb-ring: #dc2626;
+}
+
+.dark {
+  --gb-bg: #09090b;
+  --gb-fg: #fafafa;
+  --gb-card: #111114;
+  --gb-card-fg: #fafafa;
+  --gb-primary: #ef4444;
+  --gb-primary-fg: #ffffff;
+  --gb-accent: #f59e0b;
+  --gb-accent-fg: #18181b;
+  --gb-secondary: #18181b;
+  --gb-secondary-fg: #f4f4f5;
+  --gb-muted: #18181b;
+  --gb-muted-fg: #a1a1aa;
+  --gb-destructive: #ef4444;
+  --gb-destructive-fg: #fef2f2;
+  --gb-border: #27272a;
+  --gb-ring: #f59e0b;
+}
+
+@theme {
+  --color-background: var(--gb-bg);
+  --color-foreground: var(--gb-fg);
+  --color-card: var(--gb-card);
+  --color-card-foreground: var(--gb-card-fg);
+  --color-primary: var(--gb-primary);
+  --color-primary-foreground: var(--gb-primary-fg);
+  --color-accent: var(--gb-accent);
+  --color-accent-foreground: var(--gb-accent-fg);
+  --color-secondary: var(--gb-secondary);
+  --color-secondary-foreground: var(--gb-secondary-fg);
+  --color-muted: var(--gb-muted);
+  --color-muted-foreground: var(--gb-muted-fg);
+  --color-destructive: var(--gb-destructive);
+  --color-destructive-foreground: var(--gb-destructive-fg);
+  --color-border: var(--gb-border);
+  --color-ring: var(--gb-ring);
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+}
+
+/* Prevent iOS Safari auto-zoom on input focus (<16px triggers viewport zoom) */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

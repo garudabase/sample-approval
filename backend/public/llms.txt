@@ -1,0 +1,22 @@
+# GarudaBase — PHP Symfony Enterprise API
+
+> Security-first, enterprise-grade backend API implementing Auth, RBAC, Session Management, Security Middleware, and Structured Audit Logs.
+
+## Machine-Readable OpenAPI Specification
+- OpenAPI 3 JSON: `/api/doc.json` (enabled in `dev` and `test` environments)
+- Interactive Swagger UI: `/api/doc`
+
+## Base URL & Versioning
+- API Prefix: `/api/v1`
+- Health Probes: `/health/live`, `/health/ready`
+
+## Authentication Flow
+1. Register (if enabled): `POST /api/v1/auth/register` with `{ "email": "...", "password": "..." }` (min 12 chars).
+2. Login: `POST /api/v1/auth/login` -> returns `{ "access_token", "refresh_token", "token_type": "Bearer", "session_id" }`.
+3. Send `Authorization: Bearer <access_token>` on all protected endpoints.
+4. Refresh: `POST /api/v1/auth/refresh` with `{ "refreshToken": "..." }`. Refresh tokens rotate on every use; reusing an old token revokes the entire session.
+5. Logout: `POST /api/v1/auth/logout` (revokes current session immediately in Redis & PostgreSQL).
+
+## Standard Headers
+- Request: `X-Request-Id` (optional correlation ID, UUIDv7 generated if omitted)
+- Error Format: `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `instance`, `trace_id`, and `errors`.

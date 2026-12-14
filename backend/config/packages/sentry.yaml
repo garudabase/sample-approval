@@ -1,0 +1,6 @@
+sentry:
+    dsn: '%env(default::SENTRY_DSN)%'
+    options:
+        environment: '%kernel.environment%'
+        send_default_pii: false
+        before_send: App\Core\Observability\SentryBeforeSendCallback

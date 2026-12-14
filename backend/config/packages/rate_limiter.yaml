@@ -1,0 +1,14 @@
+framework:
+    rate_limiter:
+        api_global:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
+        auth_login:
+            policy: fixed_window
+            limit: 5
+            interval: '1 minute'
+        auth_refresh:
+            policy: fixed_window
+            limit: 20
+            interval: '1 minute'

@@ -1,0 +1,36 @@
+---
+import AppShell from '@/layouts/AppShell.astro';
+import AccountDangerZone from '@/components/AccountDangerZone.vue';
+import MfaSetupCard from '@/components/MfaSetupCard.vue';
+import ProfileSettingsCard from '@/components/ProfileSettingsCard.vue';
+import SessionManager from '@/components/SessionManager.vue';
+import { t } from '@/lib/i18n';
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect('/login');
+}
+
+const labels = t(Astro.locals.locale);
+---
+<AppShell title="Profile & Security" active="profile" userEmail={user.email}>
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-bold tracking-tight">Profile & Account Security</h1>
+      <p class="text-sm text-muted-foreground">{user.email}</p>
+    </div>
+    <a
+      href="/app"
+      class="inline-flex items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+    >
+      &larr; {labels.dashboard}
+    </a>
+  </div>
+
+  <div class="space-y-6">
+    <ProfileSettingsCard client:load initialFullName={user.full_name ?? ''} hasAvatar={Boolean(user.avatar_url)} labels={labels} />
+    <MfaSetupCard client:load labels={labels} />
+    <SessionManager client:load labels={labels} />
+    <AccountDangerZone client:load labels={labels} />
+  </div>
+</AppShell>

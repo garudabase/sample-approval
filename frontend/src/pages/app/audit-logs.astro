@@ -1,0 +1,19 @@
+---
+import AppShell from '@/layouts/AppShell.astro';
+import AuditLogsTable from '@/components/AuditLogsTable.vue';
+import { t } from '@/lib/i18n';
+import { hasPermission } from '@/lib/rbac';
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect('/login');
+}
+if (!hasPermission(user, 'audit:read')) {
+  return Astro.redirect('/app');
+}
+
+const labels = t(Astro.locals.locale);
+---
+<AppShell title={labels.auditLogs} active="audit-logs" userEmail={user.email}>
+  <AuditLogsTable client:load labels={labels} />
+</AppShell>

@@ -1,0 +1,20 @@
+nelmio_api_doc:
+    documentation:
+        info:
+            title: GarudaBase — PHP Symfony Enterprise API
+            description: Enterprise-grade, security-first API template (Auth, RBAC, Session, Middleware, Structured Audit Logs).
+            version: 1.0.0
+        components:
+            securitySchemes:
+                Bearer:
+                    type: http
+                    scheme: bearer
+                    bearerFormat: JWT
+        security:
+            - Bearer: []
+    html_config:
+        assets_mode: bundle
+    areas:
+        path_patterns:
+            - ^/api(?!/doc)
+            - ^/health

@@ -1,0 +1,72 @@
+monolog:
+    channels:
+        - deprecation
+        - security
+        - audit
+
+when@dev:
+    monolog:
+        handlers:
+            main:
+                type: stream
+                path: "%kernel.logs_dir%/%kernel.environment%.log"
+                level: debug
+                channels: ["!event", "!security", "!audit"]
+            security:
+                type: stream
+                path: "%kernel.logs_dir%/security.%kernel.environment%.log"
+                level: info
+                channels: ["security"]
+                formatter: monolog.formatter.json
+            audit:
+                type: stream
+                path: "%kernel.logs_dir%/audit.%kernel.environment%.log"
+                level: info
+                channels: ["audit"]
+                formatter: monolog.formatter.json
+            console:
+                type: console
+                process_psr_3_messages: false
+                channels: ["!event", "!doctrine", "!console"]
+
+when@test:
+    monolog:
+        handlers:
+            main:
+                type: fingers_crossed
+                action_level: error
+                handler: nested
+                excluded_http_codes: [404, 405]
+                channels: ["!event"]
+            nested:
+                type: stream
+                path: "%kernel.logs_dir%/%kernel.environment%.log"
+                level: debug
+
+when@prod:
+    monolog:
+        handlers:
+            main:
+                type: fingers_crossed
+                action_level: error
+                handler: nested
+                excluded_http_codes: [404, 405]
+                channels: ["!deprecation", "!security", "!audit"]
+                buffer_size: 50
+            nested:
+                type: stream
+                path: php://stderr
+                level: debug
+                formatter: monolog.formatter.json
+            security:
+                type: stream
+                path: php://stdout
+                level: info
+                channels: ["security"]
+                formatter: monolog.formatter.json
+            audit:
+                type: stream
+                path: php://stdout
+                level: info
+                channels: ["audit"]
+                formatter: monolog.formatter.json

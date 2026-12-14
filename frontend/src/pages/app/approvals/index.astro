@@ -1,0 +1,12 @@
+---
+import AppShell from '@/layouts/AppShell.astro';
+import ApprovalsWorkspace from '@/components/ApprovalsWorkspace.vue';
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect('/login');
+}
+---
+<AppShell title="Approval Requests" active="approvals" userEmail={user.email}>
+  <ApprovalsWorkspace client:load />
+</AppShell>

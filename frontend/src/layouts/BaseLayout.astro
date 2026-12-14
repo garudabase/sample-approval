@@ -1,0 +1,107 @@
+---
+import '../styles/global.css';
+import { t, type Locale } from '@/lib/i18n';
+
+interface Props {
+  title?: string;
+  fullWidth?: boolean;
+}
+
+const locale: Locale = Astro.locals.locale ?? 'en';
+const labels = t(locale);
+const title = Astro.props.title ?? labels.appTitle;
+const fullWidth = Astro.props.fullWidth ?? false;
+---
+<!doctype html>
+<html lang={locale} class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+    <script is:inline>
+      (function () {
+        var saved = localStorage.getItem('gb_theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var isDark = saved ? saved === 'dark' : prefersDark;
+        document.documentElement.classList.toggle('dark', isDark);
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen bg-background text-foreground">
+    {fullWidth ? (
+      <slot />
+    ) : (
+      <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <header class="mb-8 flex items-center justify-between border-b border-border pb-5">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex h-8 w-9 items-center justify-center rounded-lg bg-secondary/70 border border-border px-1">
+              <svg viewBox="0 0 66 44" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-4 w-auto text-foreground" aria-hidden="true">
+                <path d="M24 0L0 22L24 44V33L12 22L24 11V0Z" fill="#EF4444"/>
+                <path d="M42 0L66 22L42 44V33L54 22L42 11V0Z" fill="#F59E0B"/>
+                <path d="M33 11L44 22L33 33L22 22L33 11Z" fill="currentColor"/>
+              </svg>
+            </span>
+            <span class="text-lg font-bold tracking-tight text-foreground">GarudaBase</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="theme-toggle"
+              type="button"
+              aria-label="Toggle theme"
+              class="cursor-pointer rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              ◐
+            </button>
+            <button
+              class:list={[
+                'cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
+                locale === 'en'
+                  ? 'border-primary/50 bg-primary/15 text-primary'
+                  : 'border-border bg-card text-muted-foreground hover:text-foreground',
+              ]}
+              data-locale="en"
+              type="button"
+            >
+              EN
+            </button>
+            <button
+              class:list={[
+                'cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
+                locale === 'id'
+                  ? 'border-primary/50 bg-primary/15 text-primary'
+                  : 'border-border bg-card text-muted-foreground hover:text-foreground',
+              ]}
+              data-locale="id"
+              type="button"
+            >
+              ID
+            </button>
+          </div>
+        </header>
+        <slot />
+      </div>
+    )}
+    <script>
+      document.querySelectorAll('[data-locale]').forEach((el) => {
+        el.addEventListener('click', async () => {
+          const locale = el.getAttribute('data-locale');
+          await fetch('/api/locale', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ locale }),
+          });
+          window.location.reload();
+        });
+      });
+
+      document.querySelectorAll('#theme-toggle, [data-theme-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const isDark = document.documentElement.classList.toggle('dark');
+          localStorage.setItem('gb_theme', isDark ? 'dark' : 'light');
+        });
+      });
+    </script>
+  </body>
+</html>

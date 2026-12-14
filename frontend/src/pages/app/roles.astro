@@ -1,0 +1,19 @@
+---
+import AppShell from '@/layouts/AppShell.astro';
+import RolesManager from '@/components/RolesManager.vue';
+import { t } from '@/lib/i18n';
+import { hasPermission } from '@/lib/rbac';
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect('/login');
+}
+if (!hasPermission(user, 'roles:read')) {
+  return Astro.redirect('/app');
+}
+
+const labels = t(Astro.locals.locale);
+---
+<AppShell title={labels.rolesTitle} active="roles" userEmail={user.email}>
+  <RolesManager client:load labels={labels} />
+</AppShell>

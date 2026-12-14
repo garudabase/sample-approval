@@ -1,0 +1,15 @@
+# Backend
+backend/vendor/
+backend/var/
+backend/.env.local
+backend/.env.test.local
+backend/.phpunit.cache/
+backend/.php-cs-fixer.cache
+backend/config/jwt/*.pem
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.astro/
+frontend/.env
+frontend/test-results/

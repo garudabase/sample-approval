@@ -1,0 +1,23 @@
+---
+import AppShell from '@/layouts/AppShell.astro';
+import ApprovalDetailView from '@/components/ApprovalDetailView.vue';
+import { hasPermission } from '@/lib/rbac';
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect('/login');
+}
+
+const approvalId = Astro.params.id ?? '';
+const canReview = hasPermission(user, 'approvals:review');
+const canApprove = hasPermission(user, 'approvals:approve');
+---
+<AppShell title="Approval Detail" active="approvals" userEmail={user.email}>
+  <ApprovalDetailView
+    client:load
+    approvalId={approvalId}
+    currentUserId={user.id}
+    canReview={canReview}
+    canApprove={canApprove}
+  />
+</AppShell>

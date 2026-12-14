@@ -1,0 +1,22 @@
+controllers:
+    resource: routing.controllers
+
+health_controllers:
+    resource: ../src/Health/
+    type: attribute
+
+auth_controllers:
+    resource: ../src/Module/Auth/Controller/
+    type: attribute
+
+access_control_controllers:
+    resource: ../src/Module/AccessControl/Controller/
+    type: attribute
+
+session_controllers:
+    resource: ../src/Module/Session/Controller/
+    type: attribute
+
+audit_log_controllers:
+    resource: ../src/Module/AuditLog/Controller/
+    type: attribute

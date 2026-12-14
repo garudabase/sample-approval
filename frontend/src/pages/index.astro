@@ -1,0 +1,6 @@
+---
+import { ACCESS_COOKIE } from '@/lib/bff';
+
+const hasSession = Boolean(Astro.cookies.get(ACCESS_COOKIE)?.value);
+return Astro.redirect(hasSession ? '/app' : '/login');
+---

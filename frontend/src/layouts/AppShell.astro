@@ -1,0 +1,243 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import { t, type Locale } from '@/lib/i18n';
+import { hasPermission } from '@/lib/rbac';
+
+interface Props {
+  title: string;
+  active: 'dashboard' | 'approvals' | 'profile' | 'users' | 'roles' | 'audit-logs';
+  userEmail: string;
+}
+
+const locale: Locale = Astro.locals.locale ?? 'en';
+const labels = t(locale);
+const { title, active, userEmail } = Astro.props;
+
+const allNavItems = [
+  { key: 'dashboard', href: '/app', label: labels.dashboard, mobileLabel: 'Dashboard', permission: undefined },
+  { key: 'approvals', href: '/app/approvals', label: 'Approvals', mobileLabel: 'Approvals', permission: undefined },
+  { key: 'profile', href: '/app/profile', label: 'Profile', mobileLabel: 'Profile', permission: undefined },
+  { key: 'users', href: '/app/users', label: labels.usersTitle, mobileLabel: 'Users', permission: 'users:read' },
+  { key: 'roles', href: '/app/roles', label: labels.rolesTitle, mobileLabel: 'Roles', permission: 'roles:read' },
+  { key: 'audit-logs', href: '/app/audit-logs', label: labels.auditLogs, mobileLabel: 'Audit', permission: 'audit:read' },
+] as const;
+
+const navItems = allNavItems.filter((item) => hasPermission(Astro.locals.user, item.permission));
+---
+<BaseLayout title={title} fullWidth={true}>
+  <div class="flex min-h-screen bg-background text-foreground">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden w-64 shrink-0 flex-col border-r border-border bg-card md:sticky md:top-0 md:flex md:h-screen">
+      <div class="flex h-16 items-center gap-2.5 border-b border-border px-6">
+        <span class="inline-flex h-8 w-9 items-center justify-center rounded-lg bg-secondary/70 border border-border px-1">
+          <svg viewBox="0 0 66 44" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-4 w-auto text-foreground" aria-hidden="true">
+            <path d="M24 0L0 22L24 44V33L12 22L24 11V0Z" fill="#EF4444"/>
+            <path d="M42 0L66 22L42 44V33L54 22L42 11V0Z" fill="#F59E0B"/>
+            <path d="M33 11L44 22L33 33L22 22L33 11Z" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="text-base font-bold tracking-tight">GarudaBase</span>
+      </div>
+      <nav class="flex-1 space-y-1 overflow-y-auto p-4">
+        {navItems.map((item) => (
+          <a
+            href={item.href}
+            class:list={[
+              'flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors',
+              active === item.key
+                ? 'bg-primary/15 text-primary border border-primary/30'
+                : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+            ]}
+          >
+            {item.key === 'dashboard' && (
+              <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></svg>
+            )}
+            {item.key === 'approvals' && (
+              <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11 3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+            )}
+            {item.key === 'profile' && (
+              <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+            )}
+            {item.key === 'users' && (
+              <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+            )}
+            {item.key === 'roles' && (
+              <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></svg>
+            )}
+            {item.key === 'audit-logs' && (
+              <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5M15 8h-5M19 17V5a2 2 0 0 0-2-2H4" /><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" /></svg>
+            )}
+            <span class="truncate">{item.label}</span>
+          </a>
+        ))}
+      </nav>
+      <div class="border-t border-border p-4 text-xs text-muted-foreground">
+        <a href="/app/profile" class="block rounded-lg p-1.5 -m-1.5 hover:bg-secondary transition-colors">
+          <div class="truncate font-medium text-foreground">{userEmail}</div>
+          <div class="mt-0.5">Helpdesk Workspace &bull; Profile</div>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="flex min-w-0 flex-1 flex-col">
+      <header class="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border bg-card/80 px-4 backdrop-blur-md sm:px-6">
+        <div class="flex min-w-0 items-center gap-3">
+          <button
+            id="mobile-menu-btn"
+            type="button"
+            aria-label="Open menu"
+            class="shrink-0 cursor-pointer rounded-md border border-border bg-card px-2.5 py-1.5 text-sm md:hidden"
+          >
+            ☰
+          </button>
+          <span class="truncate text-sm font-semibold text-foreground">{title}</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            data-theme-toggle
+            type="button"
+            aria-label="Toggle dark/light mode"
+            class="cursor-pointer rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            ◐
+          </button>
+          <button
+            class:list={[
+              'cursor-pointer rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors',
+              locale === 'en'
+                ? 'border-primary/50 bg-primary/15 text-primary'
+                : 'border-border bg-card text-muted-foreground hover:text-foreground',
+            ]}
+            data-locale="en"
+            type="button"
+          >
+            EN
+          </button>
+          <button
+            class:list={[
+              'cursor-pointer rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors',
+              locale === 'id'
+                ? 'border-primary/50 bg-primary/15 text-primary'
+                : 'border-border bg-card text-muted-foreground hover:text-foreground',
+            ]}
+            data-locale="id"
+            type="button"
+          >
+            ID
+          </button>
+        </div>
+      </header>
+
+      <!-- Mobile Slide-Over Drawer -->
+      <div id="mobile-drawer" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs md:hidden">
+        <nav class="flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-card shadow-2xl">
+          <div class="flex h-16 items-center justify-between border-b border-border px-4">
+            <span class="text-base font-bold tracking-tight">GarudaBase Helpdesk</span>
+            <button
+              id="mobile-drawer-close"
+              type="button"
+              aria-label="Close menu"
+              class="cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              ✕
+            </button>
+          </div>
+          <div class="flex-1 space-y-1 overflow-y-auto p-3">
+            {navItems.map((item) => (
+              <a
+                href={item.href}
+                class:list={[
+                  'flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium',
+                  active === item.key
+                    ? 'bg-primary/15 text-primary'
+                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+                ]}
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+          <div class="border-t border-border p-4 text-xs text-muted-foreground">
+            <a href="/app/profile" class="block truncate font-medium text-foreground">{userEmail}</a>
+          </div>
+        </nav>
+      </div>
+
+      <main class="mx-auto w-full max-w-5xl flex-1 p-4 pb-24 sm:p-6 md:pb-8 lg:p-8">
+        <slot />
+      </main>
+
+      <!-- Mobile Bottom Navigation -->
+      <nav
+        aria-label="Mobile bottom navigation"
+        class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <div class="flex items-stretch justify-around">
+          {navItems.slice(0, 4).map((item) => (
+            <a
+              href={item.href}
+              class:list={[
+                'flex min-h-14 flex-1 flex-col items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium transition-colors',
+                active === item.key ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+              ]}
+            >
+              {item.key === 'dashboard' && (
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="7" height="9" x="3" y="3" rx="1" />
+                  <rect width="7" height="5" x="14" y="3" rx="1" />
+                  <rect width="7" height="9" x="14" y="12" rx="1" />
+                  <rect width="7" height="5" x="3" y="16" rx="1" />
+                </svg>
+              )}
+              {item.key === 'approvals' && (
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m9 11 3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+              )}
+              {item.key === 'profile' && (
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              )}
+              {item.key === 'users' && (
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              )}
+              {item.key === 'roles' && (
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+                </svg>
+              )}
+              {item.key === 'audit-logs' && (
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 12h-5M15 8h-5M19 17V5a2 2 0 0 0-2-2H4" />
+                  <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" />
+                </svg>
+              )}
+              <span class="truncate max-w-full">{item.mobileLabel}</span>
+            </a>
+          ))}
+        </div>
+      </nav>
+    </div>
+  </div>
+
+  <script>
+    const btn = document.getElementById('mobile-menu-btn');
+    const drawer = document.getElementById('mobile-drawer');
+    const closeBtn = document.getElementById('mobile-drawer-close');
+    btn?.addEventListener('click', () => drawer?.classList.remove('hidden'));
+    closeBtn?.addEventListener('click', () => drawer?.classList.add('hidden'));
+    drawer?.addEventListener('click', (e) => {
+      if (e.target === drawer) drawer.classList.add('hidden');
+    });
+  </script>
+</BaseLayout>
