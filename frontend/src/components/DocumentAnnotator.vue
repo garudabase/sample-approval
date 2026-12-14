@@ -22,6 +22,7 @@ export interface AttachmentComment {
   resolved: boolean;
   author: { id: string; email: string; full_name: string | null } | null;
   created_at: string;
+  replies?: AttachmentComment[];
 }
 
 export interface AnnotatableAttachment {
@@ -70,6 +71,9 @@ const activeCommentId = ref<string | null>(null);
 const commentText = ref('');
 const saving = ref(false);
 const errorMsg = ref('');
+const replyingToId = ref<string | null>(null);
+const replyText = ref('');
+const savingReply = ref(false);
 
 // PDF state
 const pdfCanvasRef = ref<HTMLCanvasElement | null>(null);
@@ -297,6 +301,39 @@ async function submitComment() {
     errorMsg.value = 'Network error while saving annotation.';
   } finally {
     saving.value = false;
+  }
+}
+
+async function submitReply(parent: AttachmentComment) {
+  if (!replyText.value.trim()) return;
+  savingReply.value = true;
+  errorMsg.value = '';
+  try {
+    const res = await fetch(
+      `/api/approvals/${encodeURIComponent(props.approvalId)}/attachments/${encodeURIComponent(props.attachment.id)}/comments`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          comment: replyText.value.trim(),
+          parent_id: parent.id,
+          anchor_type: parent.anchor_type,
+          page_number: parent.page_number,
+        }),
+      },
+    );
+    const data = await res.json();
+    if (!res.ok) {
+      errorMsg.value = data.detail || 'Failed to post reply.';
+      return;
+    }
+    replyText.value = '';
+    replyingToId.value = null;
+    emit('updated');
+  } catch {
+    errorMsg.value = 'Network error while posting reply.';
+  } finally {
+    savingReply.value = false;
   }
 }
 
@@ -594,6 +631,59 @@ onMounted(() => {
             </blockquote>
 
             <p class="text-foreground whitespace-pre-wrap">{{ c.comment }}</p>
+
+            <!-- Threaded Conversation Replies -->
+            <div v-if="c.replies && c.replies.length > 0" class="mt-2 space-y-1.5 border-l-2 border-border pl-2.5">
+              <div
+                v-for="reply in c.replies"
+                :key="reply.id"
+                class="rounded bg-secondary/25 px-2.5 py-1.5 space-y-0.5"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-semibold text-[11px] truncate">{{ reply.author?.full_name || reply.author?.email || 'User' }}</span>
+                  <button
+                    v-if="reply.author?.id === currentUserId"
+                    type="button"
+                    class="rounded p-0.5 text-muted-foreground hover:text-red-400"
+                    title="Delete reply"
+                    @click.stop="deleteComment(reply.id)"
+                  >
+                    <Trash2 class="h-3 w-3" />
+                  </button>
+                </div>
+                <p class="text-[11px] text-foreground whitespace-pre-wrap">{{ reply.comment }}</p>
+              </div>
+            </div>
+
+            <!-- Reply Action / Inline Composer -->
+            <div class="pt-1" @click.stop>
+              <button
+                v-if="replyingToId !== c.id"
+                type="button"
+                class="text-[11px] font-medium text-primary hover:underline"
+                @click="replyingToId = c.id; replyText = ''"
+              >
+                Reply{{ c.replies?.length ? ` (${c.replies.length})` : '' }}
+              </button>
+              <form v-else class="flex items-center gap-1.5 pt-1" @submit.prevent="submitReply(c)">
+                <input
+                  v-model="replyText"
+                  type="text"
+                  placeholder="Reply in this thread..."
+                  class="h-8 flex-1 rounded-md border border-border bg-background px-2 text-base md:text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+                <Button size="sm" type="submit" :disabled="savingReply || !replyText.trim()">
+                  {{ savingReply ? '...' : 'Send' }}
+                </Button>
+                <button
+                  type="button"
+                  class="rounded p-1 text-muted-foreground hover:text-foreground"
+                  @click="replyingToId = null"
+                >
+                  <X class="h-3.5 w-3.5" />
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       </div>

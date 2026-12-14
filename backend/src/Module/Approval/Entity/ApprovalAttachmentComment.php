@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Module\Approval\Entity;
 
 use App\Module\Auth\Entity\User;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
@@ -57,6 +59,15 @@ class ApprovalAttachmentComment
     #[ORM\Column(type: Types::BOOLEAN)]
     private bool $resolved = false;
 
+    #[ORM\ManyToOne(targetEntity: self::class, inversedBy: 'replies')]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    private ?self $parent = null;
+
+    /** @var Collection<int, self> */
+    #[ORM\OneToMany(targetEntity: self::class, mappedBy: 'parent', cascade: ['remove'])]
+    #[ORM\OrderBy(['createdAt' => 'ASC'])]
+    private Collection $replies;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
@@ -84,6 +95,7 @@ class ApprovalAttachmentComment
         $this->height = $height;
         $this->quotedText = $quotedText;
         $this->createdAt = new \DateTimeImmutable();
+        $this->replies = new ArrayCollection();
     }
 
     public function getId(): Uuid
@@ -154,5 +166,23 @@ class ApprovalAttachmentComment
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    public function getParent(): ?self
+    {
+        return $this->parent;
+    }
+
+    public function setParent(?self $parent): void
+    {
+        $this->parent = $parent;
+    }
+
+    /**
+     * @return Collection<int, self>
+     */
+    public function getReplies(): Collection
+    {
+        return $this->replies;
     }
 }
