@@ -328,7 +328,7 @@ async function submitRequest(submitForReview: boolean) {
           </div>
 
           <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border">
-            <Button type="button" variant="secondary" :disabled="submitting" @click="submitRequest(false)">
+            <Button type="button" variant="outline" :disabled="submitting" @click="submitRequest(false)">
               Save as Draft
             </Button>
             <Button type="submit" :disabled="submitting">

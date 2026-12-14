@@ -216,47 +216,111 @@ onMounted(loadRoles);
       <Skeleton class="h-16 w-full" />
     </div>
 
-    <div v-else class="space-y-3">
-      <div
-        v-for="r in filteredRoles"
-        :key="r.id"
-        class="rounded-lg border border-border bg-background/60 p-4 space-y-3"
-      >
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="font-semibold text-foreground">{{ r.name }}</span>
-              <Badge v-if="r.is_system" variant="default">System</Badge>
+    <div v-else-if="filteredRoles.length === 0" class="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+      No roles match the current filter.
+    </div>
+
+    <div v-else>
+      <!-- Mobile Cards -->
+      <div class="space-y-3 md:hidden">
+        <div
+          v-for="r in filteredRoles"
+          :key="r.id"
+          class="rounded-lg border border-border bg-background/60 p-4 space-y-3"
+        >
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-foreground">{{ r.name }}</span>
+                <Badge v-if="r.is_system" variant="default">System</Badge>
+              </div>
+              <p class="text-xs text-muted-foreground">{{ r.description || '—' }}</p>
             </div>
-            <p class="text-xs text-muted-foreground">{{ r.description || '—' }}</p>
+            <div class="flex flex-wrap gap-2">
+              <Button
+                v-if="r.name !== 'ROLE_SUPER_ADMIN'"
+                variant="outline"
+                size="sm"
+                type="button"
+                @click="openEditModal(r)"
+              >
+                <Pencil class="h-3.5 w-3.5" />
+                Edit
+              </Button>
+              <Button
+                v-if="!r.is_system"
+                variant="destructive"
+                size="sm"
+                type="button"
+                @click="deletingRole = r"
+              >
+                <Trash2 class="h-3.5 w-3.5" />
+                Delete
+              </Button>
+            </div>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <Button
-              v-if="r.name !== 'ROLE_SUPER_ADMIN'"
-              variant="outline"
-              size="sm"
-              type="button"
-              @click="openEditModal(r)"
-            >
-              <Pencil class="h-3.5 w-3.5" />
-              Edit
-            </Button>
-            <Button
-              v-if="!r.is_system"
-              variant="destructive"
-              size="sm"
-              type="button"
-              @click="deletingRole = r"
-            >
-              <Trash2 class="h-3.5 w-3.5" />
-              Delete
-            </Button>
+          <div v-if="r.permissions.length > 0" class="flex flex-wrap gap-1.5">
+            <Badge v-for="perm in r.permissions" :key="perm" variant="secondary">{{ perm }}</Badge>
           </div>
+          <div v-else class="text-xs text-muted-foreground">No explicit permissions assigned.</div>
         </div>
-        <div v-if="r.permissions.length > 0" class="flex flex-wrap gap-1.5">
-          <Badge v-for="perm in r.permissions" :key="perm" variant="secondary">{{ perm }}</Badge>
-        </div>
-        <div v-else class="text-xs text-muted-foreground">No explicit permissions assigned.</div>
+      </div>
+
+      <!-- Desktop Table -->
+      <div class="hidden md:block overflow-x-auto rounded-lg border border-border">
+        <table class="w-full text-left text-sm">
+          <thead class="border-b border-border bg-secondary/40 text-xs uppercase text-muted-foreground">
+            <tr>
+              <th class="px-4 py-3">Role</th>
+              <th class="px-4 py-3">Description</th>
+              <th class="px-4 py-3">Permissions</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr v-for="r in filteredRoles" :key="r.id" class="hover:bg-secondary/20 transition-colors align-top">
+              <td class="px-4 py-3 whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold text-foreground">{{ r.name }}</span>
+                  <Badge v-if="r.is_system" variant="default">System</Badge>
+                </div>
+              </td>
+              <td class="px-4 py-3 text-xs text-muted-foreground max-w-[240px]">
+                {{ r.description || '—' }}
+              </td>
+              <td class="px-4 py-3">
+                <div v-if="r.permissions.length > 0" class="flex flex-wrap gap-1">
+                  <Badge v-for="perm in r.permissions" :key="perm" variant="secondary">{{ perm }}</Badge>
+                </div>
+                <span v-else class="text-xs text-muted-foreground">No explicit permissions</span>
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap">
+                <div class="flex justify-end gap-1.5">
+                  <Button
+                    v-if="r.name !== 'ROLE_SUPER_ADMIN'"
+                    variant="outline"
+                    size="sm"
+                    type="button"
+                    @click="openEditModal(r)"
+                  >
+                    <Pencil class="h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    v-if="!r.is_system"
+                    variant="destructive"
+                    size="sm"
+                    type="button"
+                    @click="deletingRole = r"
+                  >
+                    <Trash2 class="h-3.5 w-3.5" />
+                    Delete
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 

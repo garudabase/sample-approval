@@ -257,60 +257,139 @@ onMounted(() => loadUsers(1));
       <Skeleton class="h-16 w-full" />
     </div>
 
-    <div v-else class="space-y-3">
-      <div
-        v-for="u in filteredUsers"
-        :key="u.id"
-        class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-border bg-background/60 p-4"
-      >
-        <div class="min-w-0">
-          <div class="font-medium text-foreground break-all">
-            {{ u.email }}
-            <span v-if="u.full_name" class="text-xs text-muted-foreground">({{ u.full_name }})</span>
-          </div>
-          <div class="mt-1.5 flex flex-wrap gap-1.5">
-            <Badge v-for="r in u.roles" :key="r">{{ r }}</Badge>
-            <Badge :variant="u.status === 'active' ? 'success' : 'destructive'">{{ u.status }}</Badge>
-            <Badge :variant="u.mfa_enabled ? 'default' : 'secondary'">
-              MFA: {{ u.mfa_enabled ? 'ON' : 'OFF' }}
-            </Badge>
-          </div>
-        </div>
+    <div v-else-if="filteredUsers.length === 0" class="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+      No users match the current filter.
+    </div>
 
-        <div class="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" type="button" @click="openEditModal(u)">
-            <Pencil class="h-3.5 w-3.5" />
-            Edit
-          </Button>
-          <Button
-            v-if="u.mfa_enabled"
-            variant="outline"
-            size="sm"
-            type="button"
-            @click="askAction(u, 'reset-mfa')"
-          >
-            <ShieldOff class="h-3.5 w-3.5" />
-            {{ labels.resetMfa }}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            type="button"
-            @click="askAction(u, 'force-password-reset')"
-          >
-            <KeyRound class="h-3.5 w-3.5" />
-            {{ labels.forcePasswordReset }}
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            type="button"
-            @click="askAction(u, 'delete')"
-          >
-            <Trash2 class="h-3.5 w-3.5" />
-            Delete
-          </Button>
+    <div v-else>
+      <!-- Mobile Cards -->
+      <div class="space-y-3 md:hidden">
+        <div
+          v-for="u in filteredUsers"
+          :key="u.id"
+          class="flex flex-col gap-3 rounded-lg border border-border bg-background/60 p-4"
+        >
+          <div class="min-w-0">
+            <div class="font-medium text-foreground break-all">
+              {{ u.email }}
+              <span v-if="u.full_name" class="text-xs text-muted-foreground">({{ u.full_name }})</span>
+            </div>
+            <div class="mt-1.5 flex flex-wrap gap-1.5">
+              <Badge v-for="r in u.roles" :key="r">{{ r }}</Badge>
+              <Badge :variant="u.status === 'active' ? 'success' : 'destructive'">{{ u.status }}</Badge>
+              <Badge :variant="u.mfa_enabled ? 'default' : 'secondary'">
+                MFA: {{ u.mfa_enabled ? 'ON' : 'OFF' }}
+              </Badge>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" type="button" @click="openEditModal(u)">
+              <Pencil class="h-3.5 w-3.5" />
+              Edit
+            </Button>
+            <Button
+              v-if="u.mfa_enabled"
+              variant="outline"
+              size="sm"
+              type="button"
+              @click="askAction(u, 'reset-mfa')"
+            >
+              <ShieldOff class="h-3.5 w-3.5" />
+              {{ labels.resetMfa }}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              @click="askAction(u, 'force-password-reset')"
+            >
+              <KeyRound class="h-3.5 w-3.5" />
+              {{ labels.forcePasswordReset }}
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              type="button"
+              @click="askAction(u, 'delete')"
+            >
+              <Trash2 class="h-3.5 w-3.5" />
+              Delete
+            </Button>
+          </div>
         </div>
+      </div>
+
+      <!-- Desktop Table -->
+      <div class="hidden md:block overflow-x-auto rounded-lg border border-border">
+        <table class="w-full text-left text-sm">
+          <thead class="border-b border-border bg-secondary/40 text-xs uppercase text-muted-foreground">
+            <tr>
+              <th class="px-4 py-3">User</th>
+              <th class="px-4 py-3">Roles</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">MFA</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr v-for="u in filteredUsers" :key="u.id" class="hover:bg-secondary/20 transition-colors">
+              <td class="px-4 py-3">
+                <div class="font-medium text-foreground">{{ u.email }}</div>
+                <div v-if="u.full_name" class="text-xs text-muted-foreground">{{ u.full_name }}</div>
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-1">
+                  <Badge v-for="r in u.roles" :key="r">{{ r }}</Badge>
+                </div>
+              </td>
+              <td class="px-4 py-3">
+                <Badge :variant="u.status === 'active' ? 'success' : 'destructive'">{{ u.status }}</Badge>
+              </td>
+              <td class="px-4 py-3">
+                <Badge :variant="u.mfa_enabled ? 'default' : 'secondary'">
+                  {{ u.mfa_enabled ? 'ON' : 'OFF' }}
+                </Badge>
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap justify-end gap-1.5">
+                  <Button variant="outline" size="sm" type="button" @click="openEditModal(u)">
+                    <Pencil class="h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    v-if="u.mfa_enabled"
+                    variant="outline"
+                    size="sm"
+                    type="button"
+                    @click="askAction(u, 'reset-mfa')"
+                  >
+                    <ShieldOff class="h-3.5 w-3.5" />
+                    {{ labels.resetMfa }}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    type="button"
+                    @click="askAction(u, 'force-password-reset')"
+                  >
+                    <KeyRound class="h-3.5 w-3.5" />
+                    {{ labels.forcePasswordReset }}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    type="button"
+                    @click="askAction(u, 'delete')"
+                  >
+                    <Trash2 class="h-3.5 w-3.5" />
+                    Delete
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
