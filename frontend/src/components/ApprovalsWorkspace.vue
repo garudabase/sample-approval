@@ -8,6 +8,7 @@ import Alert from '@/components/ui/Alert.vue';
 import Dialog from '@/components/ui/Dialog.vue';
 import Fab from '@/components/ui/Fab.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
+import { parseProblemDetails } from '@/lib/errors';
 
 interface ApprovalItem {
   id: string;
@@ -35,6 +36,7 @@ const filterCategory = ref('');
 const showCreate = ref(false);
 const creating = ref(false);
 const createError = ref('');
+const fieldErrors = ref<Record<string, string>>({});
 const newTitle = ref('');
 const newSummary = ref('');
 const newCategory = ref<'procurement' | 'expense' | 'access' | 'change' | 'general'>('procurement');
@@ -69,6 +71,7 @@ async function loadItems(targetPage = 1) {
 async function submitRequest(submitNow: boolean) {
   creating.value = true;
   createError.value = '';
+  fieldErrors.value = {};
   try {
     const res = await fetch('/api/approvals', {
       method: 'POST',
@@ -89,7 +92,9 @@ async function submitRequest(submitNow: boolean) {
     });
     const data = await res.json();
     if (!res.ok) {
-      createError.value = data.detail || 'Validation failed.';
+      const parsed = parseProblemDetails(data);
+      fieldErrors.value = parsed.fieldErrors;
+      createError.value = Object.keys(parsed.fieldErrors).length === 0 ? parsed.message : '';
       return;
     }
     showCreate.value = false;
@@ -241,7 +246,12 @@ onMounted(() => loadItems(1));
         <Alert v-if="createError" variant="destructive">{{ createError }}</Alert>
         <div class="space-y-1.5">
           <label class="text-xs font-medium text-muted-foreground">Title</label>
-          <Input v-model="newTitle" required placeholder="Brief title of the request" />
+          <Input
+            v-model="newTitle"
+            placeholder="Brief title of the request"
+            :class="fieldErrors.title ? 'border-destructive focus-visible:ring-destructive' : ''"
+          />
+          <p v-if="fieldErrors.title" class="text-xs text-red-400">{{ fieldErrors.title }}</p>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
@@ -256,21 +266,34 @@ onMounted(() => loadItems(1));
               <option value="change">Change</option>
               <option value="general">General</option>
             </select>
+            <p v-if="fieldErrors.category" class="text-xs text-red-400">{{ fieldErrors.category }}</p>
           </div>
           <div class="space-y-1.5">
             <label class="text-xs font-medium text-muted-foreground">Amount (IDR, optional)</label>
-            <Input v-model="newAmount" type="number" min="0" placeholder="e.g. 15000000" />
+            <Input
+              v-model="newAmount"
+              type="number"
+              min="0"
+              placeholder="e.g. 15000000"
+              :class="fieldErrors.amount ? 'border-destructive focus-visible:ring-destructive' : ''"
+            />
+            <p v-if="fieldErrors.amount" class="text-xs text-red-400">{{ fieldErrors.amount }}</p>
           </div>
         </div>
         <div class="space-y-1.5">
           <label class="text-xs font-medium text-muted-foreground">Business Justification</label>
           <textarea
             v-model="newSummary"
-            required
             rows="4"
             placeholder="Scope, budget code, business impact..."
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 text-base md:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+            :class="[
+              'w-full rounded-lg border bg-background px-3 py-2 text-base md:text-sm text-foreground focus:outline-none focus:ring-2',
+              fieldErrors.payload_summary
+                ? 'border-destructive focus:ring-destructive/40'
+                : 'border-border focus:ring-primary/40',
+            ]"
           />
+          <p v-if="fieldErrors.payload_summary" class="text-xs text-red-400">{{ fieldErrors.payload_summary }}</p>
         </div>
         <div class="flex flex-wrap justify-end gap-2 pt-2">
           <Button type="button" variant="outline" @click="submitRequest(false)" :disabled="creating">Save Draft</Button>
