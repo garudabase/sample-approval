@@ -21,6 +21,8 @@
     "astro": "^7.5.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "reka-ui": "^2.12.0",
     "tailwind-merge": "^3.7.3",

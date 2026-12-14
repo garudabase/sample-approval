@@ -122,6 +122,34 @@ final class ApprovalFlowTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSame('image/png', $client->getResponse()->headers->get('Content-Type'));
 
+        // Reviewer adds a pinned region annotation on the attachment
+        $client->request('POST', '/api/v1/approvals/'.$created['id'].'/attachments/'.$attachment['id'].'/comments', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.$reviewerToken,
+            'REMOTE_ADDR' => '10.2.0.12',
+        ], json_encode([
+            'comment' => 'Clarify vendor quote line 2',
+            'anchor_type' => 'region',
+            'x' => 12.5,
+            'y' => 24.0,
+            'width' => 30.0,
+            'height' => 15.0,
+        ], \JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        /** @var array{id: string, resolved: bool} $attComment */
+        $attComment = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertFalse($attComment['resolved']);
+
+        // Maker resolves the annotation
+        $client->request('PATCH', '/api/v1/approvals/'.$created['id'].'/attachments/'.$attachment['id'].'/comments/'.$attComment['id'].'/resolve', [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$makerToken,
+            'REMOTE_ADDR' => '10.2.0.11',
+        ]);
+        self::assertResponseIsSuccessful();
+        /** @var array{resolved: bool} $resolvedComment */
+        $resolvedComment = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertTrue($resolvedComment['resolved']);
+
         $client->request('PATCH', '/api/v1/approvals/'.$created['id'], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_AUTHORIZATION' => 'Bearer '.$makerToken,
