@@ -151,7 +151,6 @@ onMounted(loadDetail);
               <span class="font-mono text-xs font-semibold text-primary">{{ item.request_number }}</span>
               <Badge>{{ item.category }}</Badge>
               <Badge variant="secondary">{{ item.status }}</Badge>
-              <Badge v-if="item.amount" variant="warning">{{ item.currency }} {{ Number(item.amount).toLocaleString() }}</Badge>
             </div>
             <h2 class="text-xl font-bold">{{ item.title }}</h2>
           </div>

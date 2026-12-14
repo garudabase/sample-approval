@@ -15,8 +15,6 @@ interface ApprovalItem {
   request_number: string;
   title: string;
   category: string;
-  amount: string | null;
-  currency: string;
   status: string;
   requester: { id: string; email: string; full_name: string | null };
   created_at: string;
@@ -40,7 +38,6 @@ const fieldErrors = ref<Record<string, string>>({});
 const newTitle = ref('');
 const newSummary = ref('');
 const newCategory = ref<'procurement' | 'expense' | 'access' | 'change' | 'general'>('procurement');
-const newAmount = ref('');
 
 async function loadItems(targetPage = 1) {
   loading.value = true;
@@ -85,8 +82,6 @@ async function submitRequest(submitNow: boolean) {
         title: newTitle.value,
         payload_summary: newSummary.value,
         category: newCategory.value,
-        amount: newAmount.value.trim() || null,
-        currency: 'IDR',
         submit: submitNow,
       }),
     });
@@ -100,7 +95,6 @@ async function submitRequest(submitNow: boolean) {
     showCreate.value = false;
     newTitle.value = '';
     newSummary.value = '';
-    newAmount.value = '';
     await loadItems(1);
   } catch {
     createError.value = 'Network error while creating request.';
@@ -189,7 +183,6 @@ onMounted(() => loadItems(1));
           <div class="font-medium text-sm text-foreground">{{ item.title }}</div>
           <div class="flex items-center justify-between text-xs text-muted-foreground">
             <span class="capitalize">{{ item.category }} &bull; {{ item.requester.full_name || item.requester.email }}</span>
-            <span v-if="item.amount">{{ item.currency }} {{ Number(item.amount).toLocaleString() }}</span>
           </div>
         </a>
       </div>
@@ -201,7 +194,6 @@ onMounted(() => loadItems(1));
               <th class="px-4 py-3">Request</th>
               <th class="px-4 py-3">Title</th>
               <th class="px-4 py-3">Category</th>
-              <th class="px-4 py-3">Amount</th>
               <th class="px-4 py-3">Status</th>
               <th class="px-4 py-3">Requester</th>
             </tr>
@@ -215,10 +207,6 @@ onMounted(() => loadItems(1));
                 <a :href="`/app/approvals/${item.id}`" class="hover:text-primary hover:underline">{{ item.title }}</a>
               </td>
               <td class="px-4 py-3 text-xs capitalize text-muted-foreground">{{ item.category }}</td>
-              <td class="px-4 py-3 text-xs">
-                <span v-if="item.amount">{{ item.currency }} {{ Number(item.amount).toLocaleString() }}</span>
-                <span v-else class="text-muted-foreground">—</span>
-              </td>
               <td class="px-4 py-3">
                 <Badge :variant="statusVariant(item.status)">{{ item.status }}</Badge>
               </td>
@@ -253,32 +241,19 @@ onMounted(() => loadItems(1));
           />
           <p v-if="fieldErrors.title" class="text-xs text-red-400">{{ fieldErrors.title }}</p>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-muted-foreground">Category</label>
-            <select
-              v-model="newCategory"
-              class="h-10 w-full rounded-lg border border-border bg-background px-3 text-base md:text-sm"
-            >
-              <option value="procurement">Procurement</option>
-              <option value="expense">Expense</option>
-              <option value="access">Access</option>
-              <option value="change">Change</option>
-              <option value="general">General</option>
-            </select>
-            <p v-if="fieldErrors.category" class="text-xs text-red-400">{{ fieldErrors.category }}</p>
-          </div>
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-muted-foreground">Amount (IDR, optional)</label>
-            <Input
-              v-model="newAmount"
-              type="number"
-              min="0"
-              placeholder="e.g. 15000000"
-              :class="fieldErrors.amount ? 'border-destructive focus-visible:ring-destructive' : ''"
-            />
-            <p v-if="fieldErrors.amount" class="text-xs text-red-400">{{ fieldErrors.amount }}</p>
-          </div>
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium text-muted-foreground">Category</label>
+          <select
+            v-model="newCategory"
+            class="h-10 w-full rounded-lg border border-border bg-background px-3 text-base md:text-sm"
+          >
+            <option value="procurement">Procurement</option>
+            <option value="expense">Expense</option>
+            <option value="access">Access</option>
+            <option value="change">Change</option>
+            <option value="general">General</option>
+          </select>
+          <p v-if="fieldErrors.category" class="text-xs text-red-400">{{ fieldErrors.category }}</p>
         </div>
         <div class="space-y-1.5">
           <label class="text-xs font-medium text-muted-foreground">Business Justification</label>

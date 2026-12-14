@@ -124,7 +124,6 @@ onMounted(async () => {
             </div>
             <div class="text-[11px] text-muted-foreground capitalize">
               {{ item.category }}
-              <span v-if="item.amount"> &bull; {{ item.currency }} {{ Number(item.amount).toLocaleString() }}</span>
             </div>
           </div>
           <Badge :variant="item.status === 'approved' ? 'success' : item.status === 'rejected' ? 'destructive' : item.status === 'pending_approval' ? 'warning' : 'secondary'">
