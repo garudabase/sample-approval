@@ -298,18 +298,29 @@ final class ApprovalController extends AbstractController
         $this->denyAccessUnlessGranted(ApprovalVoter::VIEW, $approval);
 
         $attachment = $this->findAttachmentOrFail($approval, $attachmentId);
+        $parent = null;
+        if (null !== $dto->parent_id && '' !== trim($dto->parent_id)) {
+            $parent = $this->findCommentOrFail($attachment, $dto->parent_id);
+            while (null !== $parent->getParent()) {
+                $parent = $parent->getParent();
+            }
+        }
+
         $comment = new ApprovalAttachmentComment(
             $attachment,
             $user,
             trim($dto->comment),
-            $dto->anchor_type,
-            $dto->page_number,
-            $dto->x,
-            $dto->y,
-            $dto->width,
-            $dto->height,
-            null !== $dto->quoted_text && '' !== trim($dto->quoted_text) ? trim($dto->quoted_text) : null,
+            $parent instanceof ApprovalAttachmentComment ? $parent->getAnchorType() : $dto->anchor_type,
+            $parent instanceof ApprovalAttachmentComment ? $parent->getPageNumber() : $dto->page_number,
+            $parent instanceof ApprovalAttachmentComment ? null : $dto->x,
+            $parent instanceof ApprovalAttachmentComment ? null : $dto->y,
+            $parent instanceof ApprovalAttachmentComment ? null : $dto->width,
+            $parent instanceof ApprovalAttachmentComment ? null : $dto->height,
+            $parent instanceof ApprovalAttachmentComment ? null : (null !== $dto->quoted_text && '' !== trim($dto->quoted_text) ? trim($dto->quoted_text) : null),
         );
+        if ($parent instanceof ApprovalAttachmentComment) {
+            $comment->setParent($parent);
+        }
 
         $this->entityManager->persist($comment);
         $this->entityManager->flush();
@@ -519,6 +530,25 @@ final class ApprovalController extends AbstractController
      */
     private function serializeComment(ApprovalAttachmentComment $c): array
     {
+        $replies = [];
+        foreach ($c->getReplies() as $reply) {
+            $replies[] = [
+                'id' => $reply->getId()->toRfc4122(),
+                'comment' => $reply->getComment(),
+                'anchor_type' => $reply->getAnchorType(),
+                'page_number' => $reply->getPageNumber(),
+                'x' => null,
+                'y' => null,
+                'width' => null,
+                'height' => null,
+                'quoted_text' => null,
+                'resolved' => $reply->isResolved(),
+                'author' => $this->serializeUser($reply->getAuthor()),
+                'created_at' => $reply->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'replies' => [],
+            ];
+        }
+
         return [
             'id' => $c->getId()->toRfc4122(),
             'comment' => $c->getComment(),
@@ -532,6 +562,7 @@ final class ApprovalController extends AbstractController
             'resolved' => $c->isResolved(),
             'author' => $this->serializeUser($c->getAuthor()),
             'created_at' => $c->getCreatedAt()->format(\DateTimeInterface::ATOM),
+            'replies' => $replies,
         ];
     }
 
@@ -542,7 +573,9 @@ final class ApprovalController extends AbstractController
     {
         $comments = [];
         foreach ($att->getComments() as $c) {
-            $comments[] = $this->serializeComment($c);
+            if (null === $c->getParent()) {
+                $comments[] = $this->serializeComment($c);
+            }
         }
 
         return [

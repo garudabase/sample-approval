@@ -140,6 +140,17 @@ final class ApprovalFlowTest extends WebTestCase
         $attComment = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         self::assertFalse($attComment['resolved']);
 
+        // Maker replies inside the annotation thread
+        $client->request('POST', '/api/v1/approvals/'.$created['id'].'/attachments/'.$attachment['id'].'/comments', [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.$makerToken,
+            'REMOTE_ADDR' => '10.2.0.11',
+        ], json_encode([
+            'comment' => 'Updated quote line 2 with vendor breakdown.',
+            'parent_id' => $attComment['id'],
+        ], \JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
         // Maker resolves the annotation
         $client->request('PATCH', '/api/v1/approvals/'.$created['id'].'/attachments/'.$attachment['id'].'/comments/'.$attComment['id'].'/resolve', [], [], [
             'HTTP_AUTHORIZATION' => 'Bearer '.$makerToken,

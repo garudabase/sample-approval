@@ -26,6 +26,8 @@ final readonly class CreateAttachmentCommentRequest
         public ?float $height = null,
         #[Assert\Length(max: 1000)]
         public ?string $quoted_text = null,
+        #[Assert\Uuid]
+        public ?string $parent_id = null,
     ) {
     }
 }
